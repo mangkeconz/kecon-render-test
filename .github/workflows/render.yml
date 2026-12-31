@@ -1,0 +1,48 @@
+name: Render Uji
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/render.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Render video uji 10 detik 720x1280
+        run: |
+          mkdir -p hasil
+          START=$(date +%s)
+          ffmpeg -y \
+            -f lavfi -i "gradients=s=720x1280:c0=0x0b3d2e:c1=0x14532d:c2=0xf59e0b:c3=0x0ea5e9:speed=0.02:d=10:r=30" \
+            -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Render GitHub Actions':fontsize=54:fontcolor=white:borderw=3:bordercolor=black:x=(w-text_w)/2:y=180,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='TukangUploadz':fontsize=44:fontcolor=yellow:borderw=3:bordercolor=black:x=(w-text_w)/2:y=260,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{eif\\:n\\:d}':fontsize=120:fontcolor=white:borderw=4:bordercolor=black:x=(w-text_w)/2:y=(h-text_h)/2" \
+            -c:v libx264 -pix_fmt yuv420p -r 30 -t 10 hasil/github-render-uji10-detik.mp4
+          END=$(date +%s)
+          echo "RENDER_SECONDS=$((END-START))" >> "$GITHUB_ENV"
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=width,height,r_frame_rate -of default=noprint_wrappers=1 hasil/github-render-uji10-detik.mp4 | tee hasil/ffprobe.txt
+          echo "render_seconds=$((END-START))" >> hasil/ffprobe.txt
+
+      - name: Unggah artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-render-uji
+          path: hasil/
+
+      - name: Commit hasil ke repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hasil/
+          git commit -m "Hasil render uji GitHub Actions (${RENDER_SECONDS} detik)" || echo "tidak ada perubahan"
+          git push
